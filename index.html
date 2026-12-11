@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dwell3R: Streaming 4D Human-Scene Reconstruction with Persistent Spatiotemporal Memory</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+@font-face { font-family:"Montserrat"; src:url("fonts/Montserrat-SemiBold.otf") format("opentype"); font-weight:600; font-display:swap; }
+@font-face { font-family:"Montserrat"; src:url("fonts/Montserrat-Medium.otf") format("opentype"); font-weight:500; font-display:swap; }
+:root { --bg:#ffffff; --fg:#1f2328; --mute:#57606a; --line:#e6e8eb; --soft:#f5f6f7; --accent:#0e7f86; --btn:#24292f; --btnfg:#ffffff;
+  --chip:rgba(17,19,21,.72); --chipfg:#ffffff; --onvideo:#ffffff; --d0:#f2b84b; --d1:#b79cff; --d2:#5cc8ff; --d3:#ff8a65; --d4:#7ddc8a; --d5:#ff7eb6; --d6:#e0e0e0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#111315; --fg:#e6e8ea; --mute:#a0a7ae; --line:#2a2e33; --soft:#1a1d20; --accent:#4cc2c6; --btn:#e6e8ea; --btnfg:#111315; color-scheme:dark; } }
+:root[data-theme="dark"] { --bg:#111315; --fg:#e6e8ea; --mute:#a0a7ae; --line:#2a2e33; --soft:#1a1d20; --accent:#4cc2c6; --btn:#e6e8ea; --btnfg:#111315; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.6 "Helvetica Neue",Helvetica,Arial,system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+.col { max-width:1120px; margin:0 auto; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+h1,h2 { font-family:Montserrat,"Helvetica Neue",Arial,sans-serif; font-weight:600; letter-spacing:-.01em; }
+header { text-align:center; padding:56px 0 8px; }
+header h1, #atitle h1 { margin:0; font-size:clamp(34px,6vw,54px); line-height:1.1; }
+header .title, #atitle .title { margin:12px auto 0; max-width:760px; font-size:clamp(18px,2.6vw,24px); line-height:1.35; }
+.links { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin:22px 0 0; }
+.links a { font-family:Montserrat,Arial,sans-serif; font-weight:500; font-size:15px; color:var(--btnfg); background:var(--btn); padding:8px 18px; border-radius:999px; text-decoration:none; }
+.links a:hover { background:var(--accent); color:#fff; }
+.links .soon { font-family:Montserrat,Arial,sans-serif; font-weight:500; font-size:15px; color:var(--mute); border:1px solid var(--line); padding:7px 17px; border-radius:999px; }
+.authors { margin:18px 0 0; font-size:18px; line-height:1.7; } .authors a, .authors span { color:var(--accent); text-decoration:none; margin:0 0 0 12px; white-space:nowrap; } .authors a:hover { text-decoration:underline; }
+.affils { margin:6px 0 0; font-size:15px; color:var(--mute); line-height:1.6; } .authors sup, .affils sup { font-size:.68em; margin-left:1px; }
+.bib { text-align:left; background:var(--soft); border:1px solid var(--line); border-radius:8px; padding:16px 18px; font-size:13.5px; line-height:1.5; overflow-x:auto; max-width:860px; margin:0 auto; }
+/* --- scroll-docking hero: first screen = title on the page background with the whole video below it (never over the video); docks into .slot after one screen of scrolling --- */
+.spacer { height:100vh; height:100svh; }
+#hero { position:fixed; top:0; left:0; width:100vw; height:100vh; z-index:50; overflow:hidden; background:transparent; border-radius:6px; }
+#hero video { width:100%; height:100%; object-fit:cover; border-radius:0; display:block; }
+#hero.docked { position:absolute; background:transparent; border-radius:6px; }
+#shade { display:none; }
+#cue { position:absolute; left:50%; bottom:calc(28px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:2px;
+  background:rgba(0,0,0,.38); border:0; border-radius:14px; padding:8px 18px 4px; color:var(--onvideo); font:600 15px Montserrat,Arial,sans-serif; letter-spacing:.14em; text-transform:uppercase; cursor:pointer; text-shadow:0 1px 4px rgba(0,0,0,.6); }
+#cue svg { width:36px; height:36px; animation:bob 2s ease-in-out infinite; }
+@keyframes bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(6px); } }
+#atitle { position:fixed; z-index:55; margin:0; pointer-events:none; text-align:center; }
+#gtitle { visibility:hidden; }
+.slot { width:100%; aspect-ratio:16/9; margin:28px 0 0; }
+.tcap { margin:10px 2px 0; color:var(--mute); font-size:15px; line-height:1.55; text-align:left; }
+.tcap b { color:var(--fg); font-weight:600; }
+@media (prefers-reduced-motion: reduce) { .spacer { display:none; } #cue svg { animation:none; } }
+:root.flat .spacer { display:none; }
+@media (max-width:700px) { #cue { display:none !important; } }
+section { padding:40px 0 8px; }
+section h2 { font-size:26px; margin:0 0 6px; text-align:center; }
+section > .col > p.lead { max-width:800px; margin:0 auto 22px; text-align:center; color:var(--mute); }
+figure { margin:0; }
+video { width:100%; max-width:100%; display:block; border-radius:6px; }
+figcaption { margin:10px 2px 0; color:var(--mute); font-size:15px; line-height:1.55; }
+figcaption b { color:var(--fg); font-weight:600; }
+.wide { margin:0 0 30px; }
+.wide video, .pair video { aspect-ratio:16/9; }
+.pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:26px 22px; }
+/* --- gallery picker --- */
+#gallery .col { max-width:1440px; }
+#gallery h2, #gallery p.lead { max-width:1120px; margin-left:auto; margin-right:auto; }
+.stage { width:100%; aspect-ratio:1600/454; max-height:72vh; display:flex; justify-content:center; }
+.stage video { width:100%; height:100%; object-fit:contain; border-radius:0; background:transparent; }
+.gbar { display:flex; align-items:center; gap:12px; margin:10px 2px 0; min-height:34px; }
+.gcap { flex:1; min-width:0; color:var(--mute); font-size:15px; }
+.gcap b { color:var(--fg); font-weight:600; }
+.gcap .k { font:600 11px Montserrat,Arial,sans-serif; letter-spacing:.06em; text-transform:uppercase; color:var(--accent); margin-right:8px; }
+.gnav { display:flex; align-items:center; gap:6px; color:var(--mute); font-size:14px; white-space:nowrap; }
+.gnav button { width:32px; height:32px; border-radius:50%; border:1px solid var(--line); background:var(--bg); color:var(--fg); cursor:pointer; display:grid; place-items:center; padding:0; }
+.gnav button:hover { border-color:var(--fg); }
+.gnav svg { width:16px; height:16px; }
+.filters { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; margin:22px 0 14px; }
+.filters button { font:500 14px Montserrat,Arial,sans-serif; color:var(--mute); background:transparent; border:1px solid var(--line);
+  padding:5px 14px; border-radius:999px; cursor:pointer; display:inline-flex; align-items:center; gap:7px; }
+.filters button.on, .filters button:hover { color:var(--fg); border-color:var(--fg); }
+.filters .n { color:var(--mute); font-size:12px; }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; flex:none; }
+.dot.s0 { background:var(--d0); } .dot.s1 { background:var(--d1); } .dot.s2 { background:var(--d2); } .dot.s3 { background:var(--d3); } .dot.s4 { background:var(--d4); } .dot.s5 { background:var(--d5); } .dot.s6 { background:var(--d6); }
+.thumbs { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+.th { position:relative; width:152px; aspect-ratio:16/9; padding:0; border:2px solid transparent; border-radius:8px; overflow:hidden; cursor:pointer;
+  background:var(--soft); transition:transform .15s ease, border-color .15s ease; }
+.th img { width:100%; height:100%; object-fit:cover; object-position:0% 50%; display:block; }
+.th:hover { transform:translateY(-2px); }
+.th.on { border-color:var(--accent); }
+.th[hidden] { display:none; }
+.badge { position:absolute; left:5px; bottom:5px; display:inline-flex; align-items:center; gap:5px; padding:2px 7px 2px 6px; border-radius:999px;
+  background:var(--chip); color:var(--chipfg); font:600 10px Montserrat,Arial,sans-serif; letter-spacing:.04em; }
+@media (max-width:520px) { .thumbs { gap:6px; } .th { width:calc(33.333% - 4px); } .badge { font-size:9px; padding:1px 5px; } }
+.theme { position:fixed; top:calc(14px + env(safe-area-inset-top, 0px)); right:calc(14px + env(safe-area-inset-right, 0px)); z-index:60; width:36px; height:36px; border-radius:50%; border:1px solid var(--line);
+  background:var(--bg); color:var(--fg); cursor:pointer; display:grid; place-items:center; padding:0; }
+.theme:hover { border-color:var(--fg); }
+.theme svg { width:18px; height:18px; }
+.theme .sun { display:none; }
+:root[data-theme="dark"] .theme .sun { display:block; } :root[data-theme="dark"] .theme .moon { display:none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .theme .sun { display:block; } :root:not([data-theme="light"]) .theme .moon { display:none; } }
+footer { margin:56px 0 0; padding:24px 0 40px; border-top:1px solid var(--line); color:var(--mute); font-size:14px; text-align:center; }
+</style><script>
+// Apply a saved theme before first paint (no flash); falls back to the system setting when storage is unavailable.
+try { const t = localStorage.getItem('dwell3r-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<button class="theme" id="theme" aria-label="Switch light / dark theme" title="Switch light / dark theme">
+  <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+</button>
+
+<div class="spacer" id="spacer"></div>
+<div id="hero">
+  <video id="hv" src="media/embodcmp_c2_h75d.mp4#t=0.3" poster="media/embodcmp_c2_h75d.jpg" muted loop playsinline autoplay preload="auto"></video>
+  <div id="shade"></div>
+  <button id="cue" aria-label="Scroll down to the page">Scroll down<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+</div>
+<div id="atitle" aria-hidden="true"><h1>Dwell3R</h1><p class="title">Streaming 4D Human–Scene Reconstruction with Persistent Spatiotemporal Memory</p><div class="au"><p class="authors"><a href="https://pradyumnaym.github.io/">Pradyumna YM</a><sup>1,2</sup> <a href="https://yuxuan-xue.com/">Yuxuan Xue</a><sup>4,†</sup> <a href="https://xiexh20.github.io/">Xianghui Xie</a><sup>1,2,3</sup> <a href="https://istvansarandi.com/">István Sárándi</a><sup>1,2</sup> <a href="https://virtualhumans.mpi-inf.mpg.de/people/pons-moll.html">Gerard Pons-Moll</a><sup>1,2,3</sup></p><p class="affils"><sup>1</sup>University of Tübingen &nbsp; <sup>2</sup>Tübingen AI Center &nbsp; <sup>3</sup>Max Planck Institute for Informatics, Saarland Informatics Campus &nbsp; <sup>4</sup>Impossible Inc. &nbsp; <sup>†</sup>Corresponding Author</p></div></div>
+
+<header class="col">
+  <div id="gtitle"><h1>Dwell3R</h1><p class="title">Streaming 4D Human–Scene Reconstruction with Persistent Spatiotemporal Memory</p><div class="au"><p class="authors"><a href="https://pradyumnaym.github.io/">Pradyumna YM</a><sup>1,2</sup> <a href="https://yuxuan-xue.com/">Yuxuan Xue</a><sup>4,†</sup> <a href="https://xiexh20.github.io/">Xianghui Xie</a><sup>1,2,3</sup> <a href="https://istvansarandi.com/">István Sárándi</a><sup>1,2</sup> <a href="https://virtualhumans.mpi-inf.mpg.de/people/pons-moll.html">Gerard Pons-Moll</a><sup>1,2,3</sup></p><p class="affils"><sup>1</sup>University of Tübingen &nbsp; <sup>2</sup>Tübingen AI Center &nbsp; <sup>3</sup>Max Planck Institute for Informatics, Saarland Informatics Campus &nbsp; <sup>4</sup>Impossible Inc. &nbsp; <sup>†</sup>Corresponding Author</p></div></div>
+  <div class="slot" id="slot"></div>
+  <p class="tcap"><b>One handheld phone video.</b> Dwell3R processes each frame once. As the camera explores, the scene memory fills in and every body is resolved against surfaces the current frame no longer sees. The view then pulls back to the same sequence reconstructed by EmbodMoCap (two iPhones with depth and a pre-scanned scene) and by Human3R.</p>
+  <div class="links"><a href="https://arxiv.org/pdf/2612.17158">Paper</a><a href="https://arxiv.org/abs/2612.17158">arXiv</a><a href="https://github.com/pradyumnaym/dwell3r">Code</a><a href="#bibtex">BibTeX</a></div>
+</header>
+
+<section id="overview"><div class="col">
+  <h2>Overview</h2>
+  <p class="lead">From a monocular RGB video, Dwell3R recovers at every frame the humans as posed SMPL-X bodies, the scene geometry, the camera, and the contact between them, using only the frames seen so far. Contact hides its own evidence: a sitting or leaning human occludes the surface they touch. That surface was usually visible earlier, so Dwell3R keeps it.</p>
+  
+    <figure class="wide" id="method">
+      <video class="lazy themed" src="media/method_light.mp4#t=1.0" poster="media/method_light.jpg" muted loop playsinline preload="none" style="aspect-ratio:1920/760" controls data-id="media/method" data-t0="1.0"></video>
+      <figcaption><b>Method.</b> Observations from every frame, with humans excluded, are stored in a voxel memory bank. A learned keep head decides which observations to trust, and a learned read head answers every body probe with a surface point and normal. A gated temporal memory inside the refiner carries each human across frames.</figcaption>
+    </figure>
+</div></section>
+
+<section id="comparisons"><div class="col">
+  <h2>Comparisons</h2>
+  <p class="lead">UniCon3R, Human3R and UniSH, each shown with its own reconstructed scene, from the same viewpoint and with the same body material.</p>
+  
+    <figure class="wide" id="compare">
+      <video class="lazy themed" src="media/compare_light.mp4#t=0.3" poster="media/compare_light.jpg" muted loop playsinline preload="none" style="aspect-ratio:1792/938" controls data-id="media/compare" data-t0="0.3"></video>
+      <figcaption><b>Bodies on, not in, the scene.</b> UniCon3R, Human3R and UniSH on RICH and EMDB clips, with contact colouring: red marks a body below its own floor, green a body in contact with its own scene.</figcaption>
+    </figure>
+</div></section>
+
+<section id="results"><div class="col">
+  <h2>Results</h2>
+  <p class="lead">Moving cameras, fast motion, several humans, and generated video. Each shot starts from the input view and ends on the full 4D reconstruction.</p>
+  <div class="pair">
+      <figure id="parkwalk">
+        <video class="lazy" src="media/parkwalk.mp4#t=0.6" poster="media/parkwalk.jpg" muted loop playsinline preload="none" controls></video>
+        <figcaption><b>Walking along a park path, retreating camera.</b> The path enters the memory as the camera backs away.</figcaption>
+      </figure>
+      <figure id="wallbox">
+        <video class="lazy" src="media/wallbox.mp4#t=0.6" poster="media/wallbox.jpg" muted loop playsinline preload="none" controls></video>
+        <figcaption><b>Sitting and lying on a box, handheld camera.</b> The body rests on the box the memory has reconstructed.</figcaption>
+      </figure>
+      <figure id="bedroom">
+        <video class="lazy" src="media/bedroom.mp4#t=0.6" poster="media/bedroom.jpg" muted loop playsinline preload="none" controls></video>
+        <figcaption><b>Lying face down on a bed, handheld camera.</b> The bedroom enters the memory as the camera follows the human.</figcaption>
+      </figure>
+      <figure id="counter">
+        <video class="lazy" src="media/counter.mp4#t=0.6" poster="media/counter.jpg" muted loop playsinline preload="none" controls></video>
+        <figcaption><b>Leaning on a kitchen counter, handheld camera.</b> The kitchen enters the memory as the camera moves through it.</figcaption>
+      </figure>
+      <figure id="climbing">
+        <video class="lazy" src="media/climbing.mp4#t=0.6" poster="media/climbing.jpg" muted loop playsinline preload="none" controls></video>
+        <figcaption><b>Bouldering, handheld camera.</b> Hands and feet land on holds the memory has seen.</figcaption>
+      </figure>
+      <figure id="fencing">
+        <video class="lazy" src="media/fencing.mp4#t=0.6" poster="media/fencing.jpg" muted loop playsinline preload="none" controls></video>
+        <figcaption><b>Fast lunges, moving camera.</b> Feet stay planted on the reconstructed lawn.</figcaption>
+      </figure>
+      <figure id="gadgets">
+        <video class="lazy" src="media/gadgets.mp4#t=0.6" poster="media/gadgets.jpg" muted loop playsinline preload="none" controls></video>
+        <figcaption><b>Two humans on a sofa.</b> Both rest on the same reconstructed sofa.</figcaption>
+      </figure>
+      <figure id="multiperson_fix">
+        <video class="lazy" src="media/multiperson_fix.mp4#t=0.6" poster="media/multiperson_fix.jpg" muted loop playsinline preload="none" controls></video>
+        <figcaption><b>Generated video.</b> Two humans use furniture the model reconstructs.</figcaption>
+      </figure>
+  </div>
+</div></section>
+
+<section id="gallery"><div class="col">
+  <h2>Gallery</h2>
+  <p class="lead">Raw per-frame output with no smoothing: the input next to our reconstruction, rendered from the input camera.</p>
+  <div class="stage"><video id="gv" class="lazy" muted loop playsinline controls preload="none"></video></div>
+  <div class="gbar">
+    <div class="gcap" id="gcap"></div>
+    <div class="gnav"><button id="gprev" aria-label="Previous clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <span id="gpos"></span>
+      <button id="gnext" aria-label="Next clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
+  </div>
+  <div class="filters"><button class="on" data-f="all">All <span class="n">53</span></button><button data-f="In the wild"><i class="dot s0"></i>In the wild <span class="n">19</span></button><button data-f="Generated"><i class="dot s1"></i>Generated <span class="n">3</span></button><button data-f="3DPW"><i class="dot s2"></i>3DPW <span class="n">3</span></button><button data-f="EmbodMoCap"><i class="dot s3"></i>EmbodMoCap <span class="n">2</span></button><button data-f="RICH"><i class="dot s4"></i>RICH <span class="n">4</span></button><button data-f="PROX"><i class="dot s5"></i>PROX <span class="n">14</span></button><button data-f="EgoBody"><i class="dot s6"></i>EgoBody <span class="n">8</span></button></div>
+  <div class="thumbs"><button class="th" data-i="0" data-src="In the wild" title="In the wild: four dancers in a studio" aria-label="In the wild: four dancers in a studio"><img src="media/gallery/wm2_youtube_jOJbXvjZcQ_s0.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="1" data-src="In the wild" title="In the wild: dropping onto a sofa" aria-label="In the wild: dropping onto a sofa"><img src="media/gallery/wm2_pexels_7551497_s0.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="2" data-src="In the wild" title="In the wild: two humans on a sofa" aria-label="In the wild: two humans on a sofa"><img src="media/gallery/wild3_couple_gadgets.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="3" data-src="In the wild" title="In the wild: shoulder stand on a yoga mat" aria-label="In the wild: shoulder stand on a yoga mat"><img src="media/gallery/wildm_6975011.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="4" data-src="In the wild" title="In the wild: lying on a yoga mat" aria-label="In the wild: lying on a yoga mat"><img src="media/gallery/wildm_6975013.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="5" data-src="In the wild" title="In the wild: lunges on a mat" aria-label="In the wild: lunges on a mat"><img src="media/gallery/wildm_7117569.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="6" data-src="In the wild" title="In the wild: stretching" aria-label="In the wild: stretching"><img src="media/gallery/wild5_man_stretching.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="7" data-src="In the wild" title="In the wild: exercising by a window" aria-label="In the wild: exercising by a window"><img src="media/gallery/wildm_7117426.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="8" data-src="In the wild" title="In the wild: two humans exercising in a living room" aria-label="In the wild: two humans exercising in a living room"><img src="media/gallery/wildm_9058625.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="9" data-src="In the wild" title="In the wild: squats in a gym" aria-label="In the wild: squats in a gym"><img src="media/gallery/wildm_31035750.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="10" data-src="In the wild" title="In the wild: two dancers" aria-label="In the wild: two dancers"><img src="media/gallery/wm2_mixkit_4759_s0.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="11" data-src="In the wild" title="In the wild: three dancers" aria-label="In the wild: three dancers"><img src="media/gallery/2.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="12" data-src="In the wild" title="In the wild: side stretches in a park" aria-label="In the wild: side stretches in a park"><img src="media/gallery/wm2_mixkit_5349_s0.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="13" data-src="In the wild" title="In the wild: five dancers" aria-label="In the wild: five dancers"><img src="media/gallery/1.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="14" data-src="In the wild" title="In the wild: breakdancing" aria-label="In the wild: breakdancing"><img src="media/gallery/wm2_pexels_9344627_s0.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="15" data-src="In the wild" title="In the wild: two humans in an apartment" aria-label="In the wild: two humans in an apartment"><img src="media/gallery/wm2_youtube_jsl3IBAsEH4_s1.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="16" data-src="In the wild" title="In the wild: walking along a park path" aria-label="In the wild: walking along a park path"><img src="media/gallery/wm2_mixkit_4856_s0.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="17" data-src="In the wild" title="In the wild: three dancers" aria-label="In the wild: three dancers"><img src="media/gallery/wm2_youtube_GB2yiIoEtXw_s0.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="18" data-src="In the wild" title="In the wild: five dancers" aria-label="In the wild: five dancers"><img src="media/gallery/wm2_youtube_EBsIag0TJKk_s1.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s0"></i>In the wild</span></button><button class="th" data-i="19" data-src="Generated" title="Generated: two humans in a living room" aria-label="Generated: two humans in a living room"><img src="media/gallery/GEN-MM-P1v13.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s1"></i>Generated</span></button><button class="th" data-i="20" data-src="Generated" title="Generated: sitting down in an armchair" aria-label="Generated: sitting down in an armchair"><img src="media/gallery/GEN-MM-P1v16.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s1"></i>Generated</span></button><button class="th" data-i="21" data-src="Generated" title="Generated: two humans resting in a lounge" aria-label="Generated: two humans resting in a lounge"><img src="media/gallery/GEN-MM-P1v7.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s1"></i>Generated</span></button><button class="th" data-i="22" data-src="3DPW" title="3DPW: tying a shoe on a bench" aria-label="3DPW: tying a shoe on a bench"><img src="media/gallery/3DPW-courtyard_laceShoe_00_w2.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s2"></i>3DPW</span></button><button class="th" data-i="23" data-src="3DPW" title="3DPW: capoeira" aria-label="3DPW: capoeira"><img src="media/gallery/3DPW-courtyard_capoeira_00_w1.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s2"></i>3DPW</span></button><button class="th" data-i="24" data-src="3DPW" title="3DPW: sitting on outdoor stairs" aria-label="3DPW: sitting on outdoor stairs"><img src="media/gallery/3DPW-downtown_sitOnStairs_00.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s2"></i>3DPW</span></button><button class="th" data-i="25" data-src="EmbodMoCap" title="EmbodMoCap: seated on a box" aria-label="EmbodMoCap: seated on a box"><img src="media/gallery/0618wall1_seq4_v1.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s3"></i>EmbodMoCap</span></button><button class="th" data-i="26" data-src="EmbodMoCap" title="EmbodMoCap: lying face down on a bed" aria-label="EmbodMoCap: lying face down on a bed"><img src="media/gallery/0505apartment1_seq3_v1.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s3"></i>EmbodMoCap</span></button><button class="th" data-i="27" data-src="RICH" title="RICH: bench dips, a second human in the background" aria-label="RICH: bench dips, a second human in the background"><img src="media/gallery/rich158_Gym_011_dips4__cam_02_fill.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s4"></i>RICH</span></button><button class="th" data-i="28" data-src="RICH" title="RICH: side plank" aria-label="RICH: side plank"><img src="media/gallery/rich158_LectureHall_010_sidebalancerun1__cam_02.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s4"></i>RICH</span></button><button class="th" data-i="29" data-src="RICH" title="RICH: bench dips" aria-label="RICH: bench dips"><img src="media/gallery/rich158_Gym_010_dips2__cam_02.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s4"></i>RICH</span></button><button class="th" data-i="30" data-src="RICH" title="RICH: plank jacks" aria-label="RICH: plank jacks"><img src="media/gallery/rich158_LectureHall_021_plankjack1__cam_03.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s4"></i>RICH</span></button><button class="th" data-i="31" data-src="PROX" title="PROX: leaning back on a sofa" aria-label="PROX: leaning back on a sofa"><img src="media/gallery/20_N0Sofa_00141_01_471_back_contact.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="32" data-src="PROX" title="PROX: sitting down on a bed" aria-label="PROX: sitting down on a bed"><img src="media/gallery/26_MPH16_03301_01_735_approach_sit.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="33" data-src="PROX" title="PROX: sitting down on a sofa" aria-label="PROX: sitting down on a sofa"><img src="media/gallery/25_N0Sofa_00034_01_384_approach_sit.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="34" data-src="PROX" title="PROX: on a sofa, using a phone" aria-label="PROX: on a sofa, using a phone"><img src="media/gallery/37_MPH11_00150_01_111_hand_use.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="35" data-src="PROX" title="PROX: sitting down in a lounge" aria-label="PROX: sitting down in a lounge"><img src="media/gallery/17_N3OpenArea_00158_02_111_approach_sit.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="36" data-src="PROX" title="PROX: sitting on a sofa" aria-label="PROX: sitting on a sofa"><img src="media/gallery/32_N3OpenArea_03301_01_57_approach_sit.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="37" data-src="PROX" title="PROX: walking to a booth" aria-label="PROX: walking to a booth"><img src="media/gallery/prox_N0SittingBooth_03301_01.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="38" data-src="PROX" title="PROX: leaning back in a booth" aria-label="PROX: leaning back in a booth"><img src="media/gallery/01_N0SittingBooth_03301_01_54_back_contact.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="39" data-src="PROX" title="PROX: standing up from a booth" aria-label="PROX: standing up from a booth"><img src="media/gallery/41_N0SittingBooth_00169_02_468_stand_up.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="40" data-src="PROX" title="PROX: standing up in a lounge" aria-label="PROX: standing up in a lounge"><img src="media/gallery/44_N3OpenArea_00158_01_228_stand_up.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="41" data-src="PROX" title="PROX: sitting down in a library" aria-label="PROX: sitting down in a library"><img src="media/gallery/27_N3Library_00157_02_102_approach_sit.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="42" data-src="PROX" title="PROX: stretching next to a sofa" aria-label="PROX: stretching next to a sofa"><img src="media/gallery/prox_MPH11_00157_01.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="43" data-src="PROX" title="PROX: leaning on a table" aria-label="PROX: leaning on a table"><img src="media/gallery/prox_N3Library_03375_01.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="44" data-src="PROX" title="PROX: walking past a table" aria-label="PROX: walking past a table"><img src="media/gallery/prox_MPH1Library_00145_01.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s5"></i>PROX</span></button><button class="th" data-i="45" data-src="EgoBody" title="EgoBody: lying on a bench while another human stands" aria-label="EgoBody: lying on a bench while another human stands"><img src="media/gallery/egobody_recording_20210921_S05_S12_02.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s6"></i>EgoBody</span></button><button class="th" data-i="46" data-src="EgoBody" title="EgoBody: two humans seated on a bench" aria-label="EgoBody: two humans seated on a bench"><img src="media/gallery/egobody_recording_20210921_S11_S10_01.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s6"></i>EgoBody</span></button><button class="th" data-i="47" data-src="EgoBody" title="EgoBody: sitting in an armchair as the other walks past" aria-label="EgoBody: sitting in an armchair as the other walks past"><img src="media/gallery/egobody_recording_20210918_S06_S05_01.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s6"></i>EgoBody</span></button><button class="th" data-i="48" data-src="EgoBody" title="EgoBody: seated in an armchair, the other standing" aria-label="EgoBody: seated in an armchair, the other standing"><img src="media/gallery/egobody_recording_20210918_S05_S06_05.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s6"></i>EgoBody</span></button><button class="th" data-i="49" data-src="EgoBody" title="EgoBody: two humans by a sofa" aria-label="EgoBody: two humans by a sofa"><img src="media/gallery/egobody_recording_20220225_S26_S27_01.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s6"></i>EgoBody</span></button><button class="th" data-i="50" data-src="EgoBody" title="EgoBody: two humans among benches" aria-label="EgoBody: two humans among benches"><img src="media/gallery/egobody_recording_20211002_S03_S18_02.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s6"></i>EgoBody</span></button><button class="th" data-i="51" data-src="EgoBody" title="EgoBody: sitting down on a bench" aria-label="EgoBody: sitting down on a bench"><img src="media/gallery/egobody_recording_20211002_S17_S15_02.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s6"></i>EgoBody</span></button><button class="th" data-i="52" data-src="EgoBody" title="EgoBody: two humans walking in a lab" aria-label="EgoBody: two humans walking in a lab"><img src="media/gallery/egobody_recording_20220215_S22_S21_02.jpg" alt="" loading="lazy" decoding="async"><span class="badge"><i class="dot s6"></i>EgoBody</span></button></div>
+</div></section>
+
+<section id="bibtex"><div class="col"><h2>BibTeX</h2><pre class="bib">@article{ym2026dwell3r,
+  author  = {YM, Pradyumna and Xue, Yuxuan and Xie, Xianghui and S{\&#x27;a}r{\&#x27;a}ndi, Istv{\&#x27;a}n and Pons-Moll, Gerard},
+  title   = {{Dwell3R: Streaming 4D Human-Scene Reconstruction with Persistent Spatiotemporal Memory}},
+  journal = {arXiv preprint arXiv:2612.17158},
+  year    = {2026},
+}</pre></div></section>
+
+<div style="height:48px"></div>
+<script>
+const root = document.documentElement;
+// ---------------- theme ----------------
+document.getElementById('theme').addEventListener('click', () => {
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('dwell3r-theme', root.dataset.theme); } catch (e) {}
+  fgRGB = null; place(); themed();
+});
+// videos with a light and a dark encode (class "themed") follow the page theme; the playback position is kept on a switch
+function themed() {
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.querySelectorAll('video.themed').forEach(v => {
+    const want = v.dataset.id + (dark ? '_dark' : '_light');
+    if (v.dataset.cur === want) return;
+    const first = !v.dataset.cur, t = first ? +v.dataset.t0 : v.currentTime, playing = !v.paused;
+    v.dataset.cur = want; v.poster = want + '.jpg';
+    if (first && !dark) return;   // the page is written with the light encode
+    v.src = want + '.mp4#t=' + t;
+    if (playing) v.play().catch(() => {});
+  });
+}
+themed(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themed);
+// ---------------- scroll-docking hero ----------------
+const hero = document.getElementById('hero'), hv = document.getElementById('hv'), slot = document.getElementById('slot');
+const spacer = document.getElementById('spacer'), at = document.getElementById('atitle'), gt = document.getElementById('gtitle');
+const shade = document.getElementById('shade'), cue = document.getElementById('cue'), au = document.getElementById('au');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let fgRGB = null;
+function fg() {
+  if (!fgRGB) fgRGB = (getComputedStyle(document.body).color.match(/\d+/g) || [31, 35, 40]).slice(0, 3).map(Number);
+  return fgRGB;
+}
+function place() {
+  const vw = root.clientWidth, vh = window.innerHeight;
+  // portrait screens: a 16:9 video fills less than half of the first screen, so the intro is skipped and the page starts docked
+  // 2026-12-09 (user: the scroll intro "looks weird"): the page always starts docked. Before: reduced || vh > vw * 1.1
+  const flat = true;
+  root.classList.toggle('flat', flat);
+  const H = spacer.offsetHeight || 1;
+  const p = flat ? 1 : Math.min(Math.max(window.scrollY / H, 0), 1);
+  const r = slot.getBoundingClientRect(), g = gt.getBoundingClientRect();
+  if (p >= 1) {
+    // docked: an ordinary absolutely placed box over the slot, so it scrolls with the page without any lag
+    hero.classList.add('docked');
+    hero.style.top = (r.top + window.scrollY) + 'px'; hero.style.left = (r.left + window.scrollX) + 'px';
+    hero.style.width = r.width + 'px'; hero.style.height = r.height + 'px';
+    hv.controls = true; shade.style.opacity = 0; cue.style.display = 'none';
+    at.style.visibility = 'hidden'; gt.style.visibility = 'visible'; if (au) au.style.opacity = 1;
+    return;
+  }
+  hero.classList.remove('docked'); hv.controls = false; cue.style.display = '';
+  // start: the video at 16:9, as large as fits below the title band; end: the slot
+  const band = at.offsetHeight + 52, h0 = Math.max(vh - band - 18, 120), w0 = Math.min(vw - 32, h0 * 16 / 9), hh0 = w0 * 9 / 16;
+  const ht = band + (r.top - band) * p, hl = (vw - w0) / 2 + (r.left - (vw - w0) / 2) * p;
+  hero.style.top = ht + 'px'; hero.style.left = hl + 'px';
+  hero.style.width = (w0 + (r.width - w0) * p) + 'px'; hero.style.height = (hh0 + (r.height - hh0) * p) + 'px';
+  shade.style.opacity = 1 - p;
+  if (au) au.style.opacity = Math.max(0, (p - .55) / .45);   // authors fade in as the video docks
+  cue.style.opacity = Math.max(0, 1 - 2 * p); cue.style.pointerEvents = p < .5 ? 'auto' : 'none';
+  // title: from the top of the first screen to its place above the slot
+  at.style.visibility = 'visible'; gt.style.visibility = 'hidden';
+  at.style.width = g.width + 'px'; at.style.left = g.left + 'px';
+  const t0 = 26;
+  const tt = t0 + (g.top - t0) * p;
+  at.style.top = tt + 'px';
+  // each line is white (with a soft shadow) while it overlaps the video and turns to the page text colour as it leaves it
+  for (const el of at.children) {
+    const over = Math.min(Math.max((tt + el.offsetTop + el.offsetHeight - ht) / 24, 0), 1);
+    const c = fg().map(v => Math.round(v + (255 - v) * over));
+    el.style.color = `rgb(${c[0]},${c[1]},${c[2]})`;
+    el.style.textShadow = `0 2px ${12 * over}px rgba(0,0,0,${.55 * over})`;
+  }
+}
+let raf = 0;
+const queue = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; place(); }); };
+addEventListener('scroll', queue, { passive: true }); addEventListener('resize', () => { fgRGB = null; queue(); });
+cue.addEventListener('click', () => scrollTo({ top: spacer.offsetHeight, behavior: reduced ? 'auto' : 'smooth' }));
+place(); hv.play().catch(() => {});
+// ---------------- videos load and play only while on screen ----------------
+// preload="none" everywhere below the hero: a browser allows ~6 connections per site and keeps a paused, half-loaded video's
+// connection open, so eight videos preloading at once left a clicked gallery clip waiting for a free connection (stuck spinner).
+const io = new IntersectionObserver(es => es.forEach(e => {
+  const v = e.target;
+  if (e.isIntersecting) { v.preload = 'auto'; v.play().catch(() => {}); } else v.pause();
+}), { threshold: 0.35 });
+document.querySelectorAll('video.lazy').forEach(v => io.observe(v));
+io.observe(hv);   // the hero too, once it has docked and scrolled away
+// ---------------- gallery picker ----------------
+const G = [{"id": "wm2_youtube_jOJbXvjZcQ_s0", "s": "In the wild", "l": "four dancers in a studio", "w": 1600, "h": 454}, {"id": "wm2_pexels_7551497_s0", "s": "In the wild", "l": "dropping onto a sofa", "w": 1600, "h": 454}, {"id": "wild3_couple_gadgets", "s": "In the wild", "l": "two humans on a sofa", "w": 1600, "h": 454}, {"id": "wildm_6975011", "s": "In the wild", "l": "shoulder stand on a yoga mat", "w": 1600, "h": 432}, {"id": "wildm_6975013", "s": "In the wild", "l": "lying on a yoga mat", "w": 1600, "h": 432}, {"id": "wildm_7117569", "s": "In the wild", "l": "lunges on a mat", "w": 1600, "h": 432}, {"id": "wild5_man_stretching", "s": "In the wild", "l": "stretching", "w": 1600, "h": 454}, {"id": "wildm_7117426", "s": "In the wild", "l": "exercising by a window", "w": 1600, "h": 432}, {"id": "wildm_9058625", "s": "In the wild", "l": "two humans exercising in a living room", "w": 1600, "h": 454}, {"id": "wildm_31035750", "s": "In the wild", "l": "squats in a gym", "w": 1600, "h": 454}, {"id": "wm2_mixkit_4759_s0", "s": "In the wild", "l": "two dancers", "w": 1600, "h": 454}, {"id": "2", "s": "In the wild", "l": "three dancers", "w": 1600, "h": 454}, {"id": "wm2_mixkit_5349_s0", "s": "In the wild", "l": "side stretches in a park", "w": 1600, "h": 454}, {"id": "1", "s": "In the wild", "l": "five dancers", "w": 1600, "h": 454}, {"id": "wm2_pexels_9344627_s0", "s": "In the wild", "l": "breakdancing", "w": 1600, "h": 454}, {"id": "wm2_youtube_jsl3IBAsEH4_s1", "s": "In the wild", "l": "two humans in an apartment", "w": 1600, "h": 606}, {"id": "wm2_mixkit_4856_s0", "s": "In the wild", "l": "walking along a park path", "w": 1600, "h": 454}, {"id": "wm2_youtube_GB2yiIoEtXw_s0", "s": "In the wild", "l": "three dancers", "w": 1600, "h": 606}, {"id": "wm2_youtube_EBsIag0TJKk_s1", "s": "In the wild", "l": "five dancers", "w": 1600, "h": 454}, {"id": "GEN-MM-P1v13", "s": "Generated", "l": "two humans in a living room", "w": 1600, "h": 454}, {"id": "GEN-MM-P1v16", "s": "Generated", "l": "sitting down in an armchair", "w": 1600, "h": 454}, {"id": "GEN-MM-P1v7", "s": "Generated", "l": "two humans resting in a lounge", "w": 1600, "h": 454}, {"id": "3DPW-courtyard_laceShoe_00_w2", "s": "3DPW", "l": "tying a shoe on a bench", "w": 1600, "h": 800}, {"id": "3DPW-courtyard_capoeira_00_w1", "s": "3DPW", "l": "capoeira", "w": 1600, "h": 800}, {"id": "3DPW-downtown_sitOnStairs_00", "s": "3DPW", "l": "sitting on outdoor stairs", "w": 1600, "h": 454}, {"id": "0618wall1_seq4_v1", "s": "EmbodMoCap", "l": "seated on a box", "w": 1600, "h": 800}, {"id": "0505apartment1_seq3_v1", "s": "EmbodMoCap", "l": "lying face down on a bed", "w": 1600, "h": 800}, {"id": "rich158_Gym_011_dips4__cam_02_fill", "s": "RICH", "l": "bench dips, a second human in the background", "w": 1600, "h": 584}, {"id": "rich158_LectureHall_010_sidebalancerun1__cam_02", "s": "RICH", "l": "side plank", "w": 1600, "h": 584}, {"id": "rich158_Gym_010_dips2__cam_02", "s": "RICH", "l": "bench dips", "w": 1600, "h": 584}, {"id": "rich158_LectureHall_021_plankjack1__cam_03", "s": "RICH", "l": "plank jacks", "w": 1600, "h": 584}, {"id": "20_N0Sofa_00141_01_471_back_contact", "s": "PROX", "l": "leaning back on a sofa", "w": 1600, "h": 454}, {"id": "26_MPH16_03301_01_735_approach_sit", "s": "PROX", "l": "sitting down on a bed", "w": 1600, "h": 454}, {"id": "25_N0Sofa_00034_01_384_approach_sit", "s": "PROX", "l": "sitting down on a sofa", "w": 1600, "h": 454}, {"id": "37_MPH11_00150_01_111_hand_use", "s": "PROX", "l": "on a sofa, using a phone", "w": 1600, "h": 454}, {"id": "17_N3OpenArea_00158_02_111_approach_sit", "s": "PROX", "l": "sitting down in a lounge", "w": 1600, "h": 454}, {"id": "32_N3OpenArea_03301_01_57_approach_sit", "s": "PROX", "l": "sitting on a sofa", "w": 1600, "h": 454}, {"id": "prox_N0SittingBooth_03301_01", "s": "PROX", "l": "walking to a booth", "w": 1600, "h": 454}, {"id": "01_N0SittingBooth_03301_01_54_back_contact", "s": "PROX", "l": "leaning back in a booth", "w": 1600, "h": 454}, {"id": "41_N0SittingBooth_00169_02_468_stand_up", "s": "PROX", "l": "standing up from a booth", "w": 1600, "h": 454}, {"id": "44_N3OpenArea_00158_01_228_stand_up", "s": "PROX", "l": "standing up in a lounge", "w": 1600, "h": 454}, {"id": "27_N3Library_00157_02_102_approach_sit", "s": "PROX", "l": "sitting down in a library", "w": 1600, "h": 454}, {"id": "prox_MPH11_00157_01", "s": "PROX", "l": "stretching next to a sofa", "w": 1600, "h": 454}, {"id": "prox_N3Library_03375_01", "s": "PROX", "l": "leaning on a table", "w": 1600, "h": 454}, {"id": "prox_MPH1Library_00145_01", "s": "PROX", "l": "walking past a table", "w": 1600, "h": 454}, {"id": "egobody_recording_20210921_S05_S12_02", "s": "EgoBody", "l": "lying on a bench while another human stands", "w": 1600, "h": 454}, {"id": "egobody_recording_20210921_S11_S10_01", "s": "EgoBody", "l": "two humans seated on a bench", "w": 1600, "h": 454}, {"id": "egobody_recording_20210918_S06_S05_01", "s": "EgoBody", "l": "sitting in an armchair as the other walks past", "w": 1600, "h": 454}, {"id": "egobody_recording_20210918_S05_S06_05", "s": "EgoBody", "l": "seated in an armchair, the other standing", "w": 1600, "h": 454}, {"id": "egobody_recording_20220225_S26_S27_01", "s": "EgoBody", "l": "two humans by a sofa", "w": 1600, "h": 454}, {"id": "egobody_recording_20211002_S03_S18_02", "s": "EgoBody", "l": "two humans among benches", "w": 1600, "h": 454}, {"id": "egobody_recording_20211002_S17_S15_02", "s": "EgoBody", "l": "sitting down on a bench", "w": 1600, "h": 454}, {"id": "egobody_recording_20220215_S22_S21_02", "s": "EgoBody", "l": "two humans walking in a lab", "w": 1600, "h": 454}];
+const gv = document.getElementById('gv'), gcap = document.getElementById('gcap'), gpos = document.getElementById('gpos');
+const ths = [...document.querySelectorAll('.th')];
+let cur = 0, filt = 'all', galleryOnScreen = false;
+const visible = () => ths.filter(t => !t.hidden).map(t => +t.dataset.i);
+const esc = s => s.replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[ch]);
+function show(i) {
+  cur = i; const c = G[i];
+  gv.poster = `media/gallery/${c.id}.jpg`; gv.src = `media/gallery/${c.id}.mp4#t=0.1`;
+  if (galleryOnScreen) gv.play().catch(() => {});
+  ths.forEach(t => t.classList.toggle('on', +t.dataset.i === i));
+  gcap.innerHTML = `<span class="k">${esc(c.s)}</span><b>${esc(c.l)}</b>`;
+  const v = visible(); gpos.textContent = `${v.indexOf(i) + 1} / ${v.length}`;
+}
+ths.forEach(t => t.addEventListener('click', () => show(+t.dataset.i)));
+function step(d) { const v = visible(); if (!v.length) return; const k = v.indexOf(cur); show(v[(k + d + v.length) % v.length]); }
+document.getElementById('gprev').addEventListener('click', () => step(-1));
+document.getElementById('gnext').addEventListener('click', () => step(1));
+document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => {
+  filt = b.dataset.f;
+  document.querySelectorAll('.filters button').forEach(x => x.classList.toggle('on', x === b));
+  ths.forEach(t => t.hidden = !(filt === 'all' || t.dataset.src === filt));
+  const v = visible(); show(v.includes(cur) ? cur : v[0]);
+}));
+new IntersectionObserver(es => es.forEach(e => galleryOnScreen = e.isIntersecting)).observe(document.getElementById('gallery'));
+addEventListener('keydown', e => {
+  if (!galleryOnScreen || e.altKey || e.ctrlKey || e.metaKey || /^(VIDEO|INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') { step(1); e.preventDefault(); } else if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); }
+});
+show(0);
+</script>
+</body></html>
